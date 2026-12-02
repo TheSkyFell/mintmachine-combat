@@ -106,7 +106,8 @@ final class CombatConfig {
                     GSON.toJson(json, writer);
                 }
             } catch (IOException e) {
-                CombatRebalance.LOG.warn("[{}] Could not write the default config/{}: {}", CombatRebalance.MOD_ID, FILE, e.toString());
+                CombatRebalance.LOG.warn("[{}] Could not write the default config/{}: {}", CombatRebalance.MOD_ID, FILE,
+                        e.toString());
             }
         }
         return new CombatConfig(parse(json));
@@ -146,7 +147,8 @@ final class CombatConfig {
             durability.entrySet().forEach(e -> {
                 JsonElement v = e.getValue();
                 int value;
-                if (v.isJsonPrimitive() && v.getAsJsonPrimitive().isString() && v.getAsString().equalsIgnoreCase("unbreakable")) {
+                if (v.isJsonPrimitive() && v.getAsJsonPrimitive().isString() && v.getAsString()
+                        .equalsIgnoreCase("unbreakable")) {
                     value = UNBREAKABLE;
                 } else if (v.isJsonPrimitive() && v.getAsJsonPrimitive().isNumber() && v.getAsInt() > 0) {
                     value = v.getAsInt();
@@ -174,7 +176,8 @@ final class CombatConfig {
     }
 
     private static void warn(String section, String id) {
-        CombatRebalance.LOG.warn("[{}] Ignoring {} entry for {}: unexpected value", CombatRebalance.MOD_ID, section, id);
+        CombatRebalance.LOG.warn("[{}] Ignoring {} entry for {}: unexpected value", CombatRebalance.MOD_ID,
+                section, id);
     }
 
     // ------------------------------------------------------------------------------------------------------
@@ -185,7 +188,8 @@ final class CombatConfig {
         json.addProperty("_about", "Create: Mint & Machine - Combat Rebalance. Restart the game after editing. "
                 + "damage: attack damage as the tooltip shows it (the player's base 1 plus the item's bonus). "
                 + "armor: [armor, toughness] or [armor, toughness, knockback resistance] per piece. "
-                + "durability: maximum durability, or \"unbreakable\". no_damage: items that lose attack damage and speed. "
+                + "durability: maximum durability, or \"unbreakable\". no_damage: items that lose attack damage and "
+                + "speed. "
                 + "Only each item's own default modifiers are replaced; bonuses added by other mods are kept.");
 
         JsonObject damage = new JsonObject();
@@ -227,7 +231,8 @@ final class CombatConfig {
         set(armor, "forbidden_arcanus:tyr_", ARMOR_PIECES, new double[]{3, 8, 7, 4}, 3.0, null);
         set(armor, "forbidden_arcanus:draco_arcanus_", ARMOR_PIECES, new double[]{3, 8, 6, 4}, 2.5, null);
         for (String element : new String[]{"fire", "aqua", "earth", "air"}) {
-            set(armor, "ars_elemental:" + element + "_", new String[]{"helmet", "chestplate", "leggings_heavy", "boots_heavy"},
+            set(armor, "ars_elemental:" + element + "_", new String[]{"helmet", "chestplate", "leggings_heavy",
+                    "boots_heavy"},
                     new double[]{3, 8, 6, 3}, 3.0, null);
         }
         set(armor, "ars_technica:machinaguard_", ARMOR_PIECES, new double[]{3, 8, 6, 3}, 3.0, null);
@@ -252,9 +257,11 @@ final class CombatConfig {
         return json;
     }
 
-    private static void set(JsonObject armor, String prefix, String[] names, double[] values, double toughness, Double knockback) {
+    private static void set(JsonObject armor, String prefix, String[] names, double[] values, double toughness,
+            Double knockback) {
         for (int i = 0; i < names.length; i++) {
-            armor.add(prefix + names[i], knockback == null ? arr(values[i], toughness) : arr(values[i], toughness, knockback));
+            armor.add(prefix + names[i], knockback == null ? arr(values[i], toughness) : arr(values[i], toughness,
+                    knockback));
         }
     }
 

@@ -80,7 +80,8 @@ public final class CombatRebalance {
             }
             resolve(id).ifPresent(item -> {
                 if (durability == CombatConfig.UNBREAKABLE) {
-                    event.modify(item, builder -> builder.remove(DataComponents.MAX_DAMAGE).remove(DataComponents.DAMAGE));
+                    event.modify(item,
+                            builder -> builder.remove(DataComponents.MAX_DAMAGE).remove(DataComponents.DAMAGE));
                 } else {
                     event.modify(item, builder -> builder.set(DataComponents.MAX_DAMAGE, durability));
                 }
@@ -89,8 +90,8 @@ public final class CombatRebalance {
     }
 
     /**
-     * Fires whenever a stack's attribute modifiers are worked out (tooltips, equipping, combat), so it allocates nothing
-     * for the many items that aren't configured.
+     * Fires whenever a stack's attribute modifiers are worked out (tooltips, equipping, combat), so it allocates
+     * nothing for the many items that aren't configured.
      */
     private static void onItemAttributeModifiers(ItemAttributeModifierEvent event) {
         CombatConfig.ItemSettings settings = settingsFor(event.getItemStack().getItem());
