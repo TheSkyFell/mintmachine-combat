@@ -119,7 +119,9 @@ final class CombatConfig {
                 if (e.getValue().isJsonPrimitive() && e.getValue().getAsJsonPrimitive().isNumber()) {
                     items.merge(e.getKey(), NONE.withDamage(e.getValue().getAsDouble()),
                             (old, add) -> old.withDamage(add.damage()));
-                } else warn("damage", e.getKey());
+                } else {
+                    warn("damage", e.getKey());
+                }
             });
         }
         JsonObject armor = object(json, "armor");
@@ -131,7 +133,9 @@ final class CombatConfig {
                     double arm = a.get(0).getAsDouble(), tough = a.get(1).getAsDouble();
                     Double kb = a.size() > 2 ? a.get(2).getAsDouble() : null;
                     items.merge(e.getKey(), NONE.withArmor(arm, tough, kb), (old, add) -> old.withArmor(arm, tough, kb));
-                } else warn("armor", e.getKey());
+                } else {
+                    warn("armor", e.getKey());
+                }
             });
         }
         JsonObject durability = object(json, "durability");
@@ -254,7 +258,9 @@ final class CombatConfig {
 
     private static JsonArray arr(double... values) {
         JsonArray a = new JsonArray();
-        for (double v : values) a.add(v);
+        for (double v : values) {
+            a.add(v);
+        }
         return a;
     }
 }

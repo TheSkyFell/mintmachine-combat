@@ -54,7 +54,9 @@ public final class CombatRebalance {
         Map<Item, CombatConfig.ItemSettings> map = new IdentityHashMap<>();
         config.items().forEach((id, settings) -> {
             ResourceLocation rl = ResourceLocation.tryParse(id);
-            if (rl == null) return;
+            if (rl == null) {
+                return;
+            }
             BuiltInRegistries.ITEM.getOptional(rl).ifPresent(item -> map.put(item, settings));
         });
         byItem = map;
@@ -63,7 +65,9 @@ public final class CombatRebalance {
 
     private static CombatConfig.ItemSettings settingsFor(Item item) {
         Map<Item, CombatConfig.ItemSettings> map = byItem;
-        if (map != null) return map.get(item);
+        if (map != null) {
+            return map.get(item);
+        }
         ResourceLocation key = BuiltInRegistries.ITEM.getKey(item);
         return config.items().get(key.toString());
     }
@@ -71,9 +75,13 @@ public final class CombatRebalance {
     // Durability: each item's default max damage, set once at startup
     private static void onModifyDefaultComponents(ModifyDefaultComponentsEvent event) {
         config.items().forEach((id, settings) -> {
-            if (settings.durability() == null) return;
+            if (settings.durability() == null) {
+                return;
+            }
             ResourceLocation rl = ResourceLocation.tryParse(id);
-            if (rl == null) return;
+            if (rl == null) {
+                return;
+            }
             BuiltInRegistries.ITEM.getOptional(rl).ifPresent(item -> {
                 int durability = settings.durability();
                 if (durability == CombatConfig.UNBREAKABLE) {
@@ -87,7 +95,9 @@ public final class CombatRebalance {
 
     private static void onItemAttributeModifiers(ItemAttributeModifierEvent event) {
         CombatConfig.ItemSettings settings = settingsFor(event.getItemStack().getItem());
-        if (settings == null || !settings.changesAttributes()) return;
+        if (settings == null || !settings.changesAttributes()) {
+            return;
+        }
 
         // The item's own base modifiers (from its defaults), whatever ids its mod gave them; anything added on
         // top by other code isn't in this set and is left alone
@@ -101,8 +111,12 @@ public final class CombatRebalance {
             AttributeModifier m = e.modifier();
             Holder<Attribute> attribute = e.attribute();
             String attr = attribute.getRegisteredName();
-            if (!base.contains(attr + "|" + m.id())) continue;
-            if (m.operation() != AttributeModifier.Operation.ADD_VALUE) continue;
+            if (!base.contains(attr + "|" + m.id())) {
+                continue;
+            }
+            if (m.operation() != AttributeModifier.Operation.ADD_VALUE) {
+                continue;
+            }
 
             Double amount = null;
             if (attr.contains("attack_damage")) {
@@ -111,9 +125,13 @@ public final class CombatRebalance {
                     continue;
                 }
                 // Configured as the tooltip shows it: the player's base 1 plus the item's bonus
-                if (settings.damage() != null) amount = settings.damage() - 1;
+                if (settings.damage() != null) {
+                    amount = settings.damage() - 1;
+                }
             } else if (attr.contains("attack_speed")) {
-                if (settings.noDamage()) event.removeModifier(attribute, m.id());
+                if (settings.noDamage()) {
+                    event.removeModifier(attribute, m.id());
+                }
                 continue;
             } else if (settings.armor() != null && attr.endsWith("generic.armor")) {
                 amount = settings.armor();
