@@ -8,6 +8,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.function.BiConsumer;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
@@ -110,19 +111,23 @@ final class CombatConfig {
                         e.toString());
             }
         }
-        return new CombatConfig(parse(json));
+        return new CombatConfig(parse(json, CombatConfig::warn));
     }
 
-    private static Map<String, ItemSettings> parse(JsonObject json) {
+    /**
+     * Reads the settings. An entry with the wrong kind of value is skipped and passed to {@code warn} as (section,
+     * item id), so one typo doesn't stop the game from starting.
+     */
+    static Map<String, ItemSettings> parse(JsonObject json, BiConsumer<String, String> warn) {
         Map<String, ItemSettings> items = new LinkedHashMap<>();
         JsonObject damage = object(json, "damage");
         if (damage != null) {
             damage.entrySet().forEach(e -> {
-                if (e.getValue().isJsonPrimitive() && e.getValue().getAsJsonPrimitive().isNumber()) {
+                if (isNumber(e.getValue())) {
                     items.merge(e.getKey(), NONE.withDamage(e.getValue().getAsDouble()),
                             (old, add) -> old.withDamage(add.damage()));
                 } else {
-                    warn("damage", e.getKey());
+                    warn.accept("damage", e.getKey());
                 }
             });
         }
@@ -130,16 +135,17 @@ final class CombatConfig {
         if (armor != null) {
             armor.entrySet().forEach(e -> {
                 JsonElement v = e.getValue();
-                if (v.isJsonArray() && v.getAsJsonArray().size() >= 2) {
-                    JsonArray a = v.getAsJsonArray();
-                    double armorValue = a.get(0).getAsDouble();
-                    double toughness = a.get(1).getAsDouble();
-                    Double knockback = a.size() > 2 ? a.get(2).getAsDouble() : null;
-                    items.merge(e.getKey(), NONE.withArmor(armorValue, toughness, knockback),
-                            (old, add) -> old.withArmor(armorValue, toughness, knockback));
-                } else {
-                    warn("armor", e.getKey());
+                JsonArray a = v.isJsonArray() ? v.getAsJsonArray() : null;
+                if (a == null || a.size() < 2 || !isNumber(a.get(0)) || !isNumber(a.get(1))
+                        || a.size() > 2 && !isNumber(a.get(2))) {
+                    warn.accept("armor", e.getKey());
+                    return;
                 }
+                double armorValue = a.get(0).getAsDouble();
+                double toughness = a.get(1).getAsDouble();
+                Double knockback = a.size() > 2 ? a.get(2).getAsDouble() : null;
+                items.merge(e.getKey(), NONE.withArmor(armorValue, toughness, knockback),
+                        (old, add) -> old.withArmor(armorValue, toughness, knockback));
             });
         }
         JsonObject durability = object(json, "durability");
@@ -150,10 +156,10 @@ final class CombatConfig {
                 if (v.isJsonPrimitive() && v.getAsJsonPrimitive().isString() && v.getAsString()
                         .equalsIgnoreCase("unbreakable")) {
                     value = UNBREAKABLE;
-                } else if (v.isJsonPrimitive() && v.getAsJsonPrimitive().isNumber() && v.getAsInt() > 0) {
-                    value = v.getAsInt();
+                } else if (isNumber(v) && isDurability(v.getAsDouble())) {
+                    value = (int) v.getAsDouble();
                 } else {
-                    warn("durability", e.getKey());
+                    warn.accept("durability", e.getKey());
                     return;
                 }
                 items.merge(e.getKey(), NONE.withDurability(value), (old, add) -> old.withDurability(value));
@@ -170,6 +176,15 @@ final class CombatConfig {
         return items;
     }
 
+    private static boolean isNumber(JsonElement e) {
+        return e.isJsonPrimitive() && e.getAsJsonPrimitive().isNumber();
+    }
+
+    /** A durability is a whole number of uses: 1.5 or 0 is a mistake, not 1 or "no change". */
+    private static boolean isDurability(double d) {
+        return d >= 1 && d <= Integer.MAX_VALUE && d == Math.floor(d);
+    }
+
     private static JsonObject object(JsonObject json, String key) {
         JsonElement e = json.get(key);
         return e != null && e.isJsonObject() ? e.getAsJsonObject() : null;
@@ -183,7 +198,7 @@ final class CombatConfig {
     // ------------------------------------------------------------------------------------------------------
     // Defaults
 
-    private static JsonObject defaults() {
+    static JsonObject defaults() {
         JsonObject json = new JsonObject();
         json.addProperty("_about", "Create: Mint & Machine - Combat Rebalance. Restart the game after editing. damage: "
                 + "attack damage as the tooltip shows it (the player's base 1 plus the item's bonus). armor: [armor, "
