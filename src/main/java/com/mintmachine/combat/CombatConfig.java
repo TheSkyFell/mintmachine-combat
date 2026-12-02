@@ -185,12 +185,11 @@ final class CombatConfig {
 
     private static JsonObject defaults() {
         JsonObject json = new JsonObject();
-        json.addProperty("_about", "Create: Mint & Machine - Combat Rebalance. Restart the game after editing. "
-                + "damage: attack damage as the tooltip shows it (the player's base 1 plus the item's bonus). "
-                + "armor: [armor, toughness] or [armor, toughness, knockback resistance] per piece. "
-                + "durability: maximum durability, or \"unbreakable\". no_damage: items that lose attack damage and "
-                + "speed. "
-                + "Only each item's own default modifiers are replaced; bonuses added by other mods are kept.");
+        json.addProperty("_about", "Create: Mint & Machine - Combat Rebalance. Restart the game after editing. damage: "
+                + "attack damage as the tooltip shows it (the player's base 1 plus the item's bonus). armor: [armor, "
+                + "toughness] or [armor, toughness, knockback resistance] per piece. durability: maximum durability, "
+                + "or \"unbreakable\". no_damage: items that lose attack damage and speed. Only each item's own "
+                + "default modifiers are replaced; bonuses added by other mods are kept.");
 
         JsonObject damage = new JsonObject();
         damage.addProperty("create_sa:zinc_axe", 7);
