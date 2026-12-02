@@ -1,10 +1,9 @@
 package com.mintmachine.combat;
 
-import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
+import java.util.Optional;
 
 import org.slf4j.Logger;
 
@@ -52,15 +51,15 @@ public final class CombatRebalance {
 
     private static void onCommonSetup(FMLCommonSetupEvent event) {
         Map<Item, CombatConfig.ItemSettings> map = new IdentityHashMap<>();
-        config.items().forEach((id, settings) -> {
-            ResourceLocation rl = ResourceLocation.tryParse(id);
-            if (rl == null) {
-                return;
-            }
-            BuiltInRegistries.ITEM.getOptional(rl).ifPresent(item -> map.put(item, settings));
-        });
+        config.items().forEach((id, settings) -> resolve(id).ifPresent(item -> map.put(item, settings)));
         byItem = map;
         LOG.info("[{}] Rebalancing {} of {} configured items", MOD_ID, map.size(), config.items().size());
+    }
+
+    /** The registered item with this id, if the id is valid and its mod is installed. */
+    private static Optional<Item> resolve(String id) {
+        ResourceLocation rl = ResourceLocation.tryParse(id);
+        return rl == null ? Optional.empty() : BuiltInRegistries.ITEM.getOptional(rl);
     }
 
     private static CombatConfig.ItemSettings settingsFor(Item item) {
@@ -68,22 +67,18 @@ public final class CombatRebalance {
         if (map != null) {
             return map.get(item);
         }
-        ResourceLocation key = BuiltInRegistries.ITEM.getKey(item);
-        return config.items().get(key.toString());
+        // Before common setup the map isn't built yet
+        return config.items().get(BuiltInRegistries.ITEM.getKey(item).toString());
     }
 
     // Durability: each item's default max damage, set once at startup
     private static void onModifyDefaultComponents(ModifyDefaultComponentsEvent event) {
         config.items().forEach((id, settings) -> {
-            if (settings.durability() == null) {
+            Integer durability = settings.durability();
+            if (durability == null) {
                 return;
             }
-            ResourceLocation rl = ResourceLocation.tryParse(id);
-            if (rl == null) {
-                return;
-            }
-            BuiltInRegistries.ITEM.getOptional(rl).ifPresent(item -> {
-                int durability = settings.durability();
+            resolve(id).ifPresent(item -> {
                 if (durability == CombatConfig.UNBREAKABLE) {
                     event.modify(item, builder -> builder.remove(DataComponents.MAX_DAMAGE).remove(DataComponents.DAMAGE));
                 } else {
@@ -93,56 +88,64 @@ public final class CombatRebalance {
         });
     }
 
+    /**
+     * Fires whenever a stack's attribute modifiers are worked out (tooltips, equipping, combat), so it allocates nothing
+     * for the many items that aren't configured.
+     */
     private static void onItemAttributeModifiers(ItemAttributeModifierEvent event) {
         CombatConfig.ItemSettings settings = settingsFor(event.getItemStack().getItem());
         if (settings == null || !settings.changesAttributes()) {
             return;
         }
 
-        // The item's own base modifiers (from its defaults), whatever ids its mod gave them; anything added on
-        // top by other code isn't in this set and is left alone
-        Set<String> base = new HashSet<>();
-        for (ItemAttributeModifiers.Entry d : event.getDefaultModifiers().modifiers()) {
-            base.add(d.attribute().getRegisteredName() + "|" + d.modifier().id());
-        }
-
-        List<ItemAttributeModifiers.Entry> entries = List.copyOf(event.getModifiers());
-        for (ItemAttributeModifiers.Entry e : entries) {
-            AttributeModifier m = e.modifier();
-            Holder<Attribute> attribute = e.attribute();
-            String attr = attribute.getRegisteredName();
-            if (!base.contains(attr + "|" + m.id())) {
-                continue;
-            }
-            if (m.operation() != AttributeModifier.Operation.ADD_VALUE) {
+        List<ItemAttributeModifiers.Entry> defaults = event.getDefaultModifiers().modifiers();
+        // A copy, because the loop changes the event's list
+        for (ItemAttributeModifiers.Entry entry : List.copyOf(event.getModifiers())) {
+            AttributeModifier modifier = entry.modifier();
+            // Only the item's own base modifiers (from its defaults), whatever ids its mod gave them; anything added
+            // on top by other code is left alone
+            if (modifier.operation() != AttributeModifier.Operation.ADD_VALUE || !isDefault(entry, defaults)) {
                 continue;
             }
 
+            Holder<Attribute> attribute = entry.attribute();
+            String name = attribute.getRegisteredName();
             Double amount = null;
-            if (attr.contains("attack_damage")) {
+            if (name.contains("attack_damage")) {
                 if (settings.noDamage()) {
-                    event.removeModifier(attribute, m.id());
+                    event.removeModifier(attribute, modifier.id());
                     continue;
                 }
                 // Configured as the tooltip shows it: the player's base 1 plus the item's bonus
                 if (settings.damage() != null) {
                     amount = settings.damage() - 1;
                 }
-            } else if (attr.contains("attack_speed")) {
+            } else if (name.contains("attack_speed")) {
                 if (settings.noDamage()) {
-                    event.removeModifier(attribute, m.id());
+                    event.removeModifier(attribute, modifier.id());
                 }
                 continue;
-            } else if (settings.armor() != null && attr.endsWith("generic.armor")) {
+            } else if (settings.armor() != null && name.endsWith("generic.armor")) {
                 amount = settings.armor();
-            } else if (settings.toughness() != null && attr.contains("armor_toughness")) {
+            } else if (settings.toughness() != null && name.contains("armor_toughness")) {
                 amount = settings.toughness();
-            } else if (settings.knockbackResistance() != null && attr.contains("knockback_resistance")) {
+            } else if (settings.knockbackResistance() != null && name.contains("knockback_resistance")) {
                 amount = settings.knockbackResistance();
             }
             if (amount != null) {
-                event.replaceModifier(attribute, new AttributeModifier(m.id(), amount, m.operation()), e.slot());
+                event.replaceModifier(attribute, new AttributeModifier(modifier.id(), amount, modifier.operation()),
+                        entry.slot());
             }
         }
+    }
+
+    /** Whether the item's default modifiers hold one with the same attribute and id as this entry. */
+    private static boolean isDefault(ItemAttributeModifiers.Entry entry, List<ItemAttributeModifiers.Entry> defaults) {
+        for (ItemAttributeModifiers.Entry d : defaults) {
+            if (d.attribute().value() == entry.attribute().value() && d.modifier().id().equals(entry.modifier().id())) {
+                return true;
+            }
+        }
+        return false;
     }
 }

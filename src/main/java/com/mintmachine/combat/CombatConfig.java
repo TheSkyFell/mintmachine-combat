@@ -43,6 +43,7 @@ final class CombatConfig {
     static final int UNBREAKABLE = -1;
     private static final String FILE = CombatRebalance.MOD_ID + ".json";
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
+    private static final String[] ARMOR_PIECES = {"helmet", "chestplate", "leggings", "boots"};
 
     /**
      * One item's settings; null means "leave unchanged".
@@ -61,8 +62,8 @@ final class CombatConfig {
             return new ItemSettings(value, armor, toughness, knockbackResistance, durability, noDamage);
         }
 
-        ItemSettings withArmor(double a, double t, Double k) {
-            return new ItemSettings(damage, a, t, k, durability, noDamage);
+        ItemSettings withArmor(double armorValue, double toughnessValue, Double knockback) {
+            return new ItemSettings(damage, armorValue, toughnessValue, knockback, durability, noDamage);
         }
 
         ItemSettings withDurability(int value) {
@@ -130,9 +131,11 @@ final class CombatConfig {
                 JsonElement v = e.getValue();
                 if (v.isJsonArray() && v.getAsJsonArray().size() >= 2) {
                     JsonArray a = v.getAsJsonArray();
-                    double arm = a.get(0).getAsDouble(), tough = a.get(1).getAsDouble();
-                    Double kb = a.size() > 2 ? a.get(2).getAsDouble() : null;
-                    items.merge(e.getKey(), NONE.withArmor(arm, tough, kb), (old, add) -> old.withArmor(arm, tough, kb));
+                    double armorValue = a.get(0).getAsDouble();
+                    double toughness = a.get(1).getAsDouble();
+                    Double knockback = a.size() > 2 ? a.get(2).getAsDouble() : null;
+                    items.merge(e.getKey(), NONE.withArmor(armorValue, toughness, knockback),
+                            (old, add) -> old.withArmor(armorValue, toughness, knockback));
                 } else {
                     warn("armor", e.getKey());
                 }
@@ -216,27 +219,26 @@ final class CombatConfig {
                 {3, 8, 6, 3, 3.0},
                 {3, 8, 7, 4, 3.5},
         };
-        String[] pieces = {"helmet", "chestplate", "leggings", "boots"};
         for (int t = 0; t < tiers.length; t++) {
-            for (int p = 0; p < pieces.length; p++) {
-                armor.add("mysticalagriculture:" + tiers[t] + "_" + pieces[p], arr(maArmor[t][p], maArmor[t][4]));
+            for (int p = 0; p < ARMOR_PIECES.length; p++) {
+                armor.add("mysticalagriculture:" + tiers[t] + "_" + ARMOR_PIECES[p], arr(maArmor[t][p], maArmor[t][4]));
             }
         }
-        set(armor, "forbidden_arcanus:tyr_", new String[]{"helmet", "chestplate", "leggings", "boots"}, new double[]{3, 8, 7, 4}, 3.0, null);
-        set(armor, "forbidden_arcanus:draco_arcanus_", new String[]{"helmet", "chestplate", "leggings", "boots"}, new double[]{3, 8, 6, 4}, 2.5, null);
+        set(armor, "forbidden_arcanus:tyr_", ARMOR_PIECES, new double[]{3, 8, 7, 4}, 3.0, null);
+        set(armor, "forbidden_arcanus:draco_arcanus_", ARMOR_PIECES, new double[]{3, 8, 6, 4}, 2.5, null);
         for (String element : new String[]{"fire", "aqua", "earth", "air"}) {
             set(armor, "ars_elemental:" + element + "_", new String[]{"helmet", "chestplate", "leggings_heavy", "boots_heavy"},
                     new double[]{3, 8, 6, 3}, 3.0, null);
         }
-        set(armor, "ars_technica:machinaguard_", new String[]{"helmet", "chestplate", "leggings", "boots"}, new double[]{3, 8, 6, 3}, 3.0, null);
+        set(armor, "ars_technica:machinaguard_", ARMOR_PIECES, new double[]{3, 8, 6, 3}, 3.0, null);
         // Create: Ironworks
-        set(armor, "create_ironworks:rose_quartz_armor_", new String[]{"helmet", "chestplate", "leggings", "boots"}, new double[]{3, 6, 5, 3}, 0, null);
-        set(armor, "create_ironworks:sturdy_armor_", new String[]{"helmet", "chestplate", "leggings", "boots"}, new double[]{3, 7, 5, 3}, 1, null);
-        set(armor, "create_ironworks:steel_armor_", new String[]{"helmet", "chestplate", "leggings", "boots"}, new double[]{3, 8, 6, 3}, 1.5, 0.1);
+        set(armor, "create_ironworks:rose_quartz_armor_", ARMOR_PIECES, new double[]{3, 6, 5, 3}, 0, null);
+        set(armor, "create_ironworks:sturdy_armor_", ARMOR_PIECES, new double[]{3, 7, 5, 3}, 1, null);
+        set(armor, "create_ironworks:steel_armor_", ARMOR_PIECES, new double[]{3, 8, 6, 3}, 1.5, 0.1);
         // Create Stuff & Netherite Additions
         armor.add("create_nj:netherite_exoskeleton_chestplate", arr(10, 4, 0.15));
         // Protection Pixel
-        set(armor, "protection_pixel:linkplate_", new String[]{"helmet", "chestplate", "leggings", "boots"}, new double[]{2, 6, 5, 2}, 2, null);
+        set(armor, "protection_pixel:linkplate_", ARMOR_PIECES, new double[]{2, 6, 5, 2}, 2, null);
         json.add("armor", armor);
 
         JsonObject durability = new JsonObject();
