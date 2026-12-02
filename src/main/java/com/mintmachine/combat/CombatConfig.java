@@ -43,6 +43,7 @@ final class CombatConfig {
     static final int UNBREAKABLE = -1;
     private static final String FILE = CombatRebalance.MOD_ID + ".json";
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
+    private static final String[] ARMOR_PIECES = {"helmet", "chestplate", "leggings", "boots"};
 
     /**
      * One item's settings; null means "leave unchanged".
@@ -61,8 +62,8 @@ final class CombatConfig {
             return new ItemSettings(value, armor, toughness, knockbackResistance, durability, noDamage);
         }
 
-        ItemSettings withArmor(double a, double t, Double k) {
-            return new ItemSettings(damage, a, t, k, durability, noDamage);
+        ItemSettings withArmor(double armorValue, double toughnessValue, Double knockback) {
+            return new ItemSettings(damage, armorValue, toughnessValue, knockback, durability, noDamage);
         }
 
         ItemSettings withDurability(int value) {
@@ -105,7 +106,8 @@ final class CombatConfig {
                     GSON.toJson(json, writer);
                 }
             } catch (IOException e) {
-                CombatRebalance.LOG.warn("[{}] Could not write the default config/{}: {}", CombatRebalance.MOD_ID, FILE, e.toString());
+                CombatRebalance.LOG.warn("[{}] Could not write the default config/{}: {}", CombatRebalance.MOD_ID, FILE,
+                        e.toString());
             }
         }
         return new CombatConfig(parse(json));
@@ -119,7 +121,9 @@ final class CombatConfig {
                 if (e.getValue().isJsonPrimitive() && e.getValue().getAsJsonPrimitive().isNumber()) {
                     items.merge(e.getKey(), NONE.withDamage(e.getValue().getAsDouble()),
                             (old, add) -> old.withDamage(add.damage()));
-                } else warn("damage", e.getKey());
+                } else {
+                    warn("damage", e.getKey());
+                }
             });
         }
         JsonObject armor = object(json, "armor");
@@ -128,10 +132,14 @@ final class CombatConfig {
                 JsonElement v = e.getValue();
                 if (v.isJsonArray() && v.getAsJsonArray().size() >= 2) {
                     JsonArray a = v.getAsJsonArray();
-                    double arm = a.get(0).getAsDouble(), tough = a.get(1).getAsDouble();
-                    Double kb = a.size() > 2 ? a.get(2).getAsDouble() : null;
-                    items.merge(e.getKey(), NONE.withArmor(arm, tough, kb), (old, add) -> old.withArmor(arm, tough, kb));
-                } else warn("armor", e.getKey());
+                    double armorValue = a.get(0).getAsDouble();
+                    double toughness = a.get(1).getAsDouble();
+                    Double knockback = a.size() > 2 ? a.get(2).getAsDouble() : null;
+                    items.merge(e.getKey(), NONE.withArmor(armorValue, toughness, knockback),
+                            (old, add) -> old.withArmor(armorValue, toughness, knockback));
+                } else {
+                    warn("armor", e.getKey());
+                }
             });
         }
         JsonObject durability = object(json, "durability");
@@ -139,7 +147,8 @@ final class CombatConfig {
             durability.entrySet().forEach(e -> {
                 JsonElement v = e.getValue();
                 int value;
-                if (v.isJsonPrimitive() && v.getAsJsonPrimitive().isString() && v.getAsString().equalsIgnoreCase("unbreakable")) {
+                if (v.isJsonPrimitive() && v.getAsJsonPrimitive().isString() && v.getAsString()
+                        .equalsIgnoreCase("unbreakable")) {
                     value = UNBREAKABLE;
                 } else if (v.isJsonPrimitive() && v.getAsJsonPrimitive().isNumber() && v.getAsInt() > 0) {
                     value = v.getAsInt();
@@ -167,7 +176,8 @@ final class CombatConfig {
     }
 
     private static void warn(String section, String id) {
-        CombatRebalance.LOG.warn("[{}] Ignoring {} entry for {}: unexpected value", CombatRebalance.MOD_ID, section, id);
+        CombatRebalance.LOG.warn("[{}] Ignoring {} entry for {}: unexpected value", CombatRebalance.MOD_ID,
+                section, id);
     }
 
     // ------------------------------------------------------------------------------------------------------
@@ -175,11 +185,11 @@ final class CombatConfig {
 
     private static JsonObject defaults() {
         JsonObject json = new JsonObject();
-        json.addProperty("_about", "Create: Mint & Machine - Combat Rebalance. Restart the game after editing. "
-                + "damage: attack damage as the tooltip shows it (the player's base 1 plus the item's bonus). "
-                + "armor: [armor, toughness] or [armor, toughness, knockback resistance] per piece. "
-                + "durability: maximum durability, or \"unbreakable\". no_damage: items that lose attack damage and speed. "
-                + "Only each item's own default modifiers are replaced; bonuses added by other mods are kept.");
+        json.addProperty("_about", "Create: Mint & Machine - Combat Rebalance. Restart the game after editing. damage: "
+                + "attack damage as the tooltip shows it (the player's base 1 plus the item's bonus). armor: [armor, "
+                + "toughness] or [armor, toughness, knockback resistance] per piece. durability: maximum durability, "
+                + "or \"unbreakable\". no_damage: items that lose attack damage and speed. Only each item's own "
+                + "default modifiers are replaced; bonuses added by other mods are kept.");
 
         JsonObject damage = new JsonObject();
         damage.addProperty("create_sa:zinc_axe", 7);
@@ -212,27 +222,27 @@ final class CombatConfig {
                 {3, 8, 6, 3, 3.0},
                 {3, 8, 7, 4, 3.5},
         };
-        String[] pieces = {"helmet", "chestplate", "leggings", "boots"};
         for (int t = 0; t < tiers.length; t++) {
-            for (int p = 0; p < pieces.length; p++) {
-                armor.add("mysticalagriculture:" + tiers[t] + "_" + pieces[p], arr(maArmor[t][p], maArmor[t][4]));
+            for (int p = 0; p < ARMOR_PIECES.length; p++) {
+                armor.add("mysticalagriculture:" + tiers[t] + "_" + ARMOR_PIECES[p], arr(maArmor[t][p], maArmor[t][4]));
             }
         }
-        set(armor, "forbidden_arcanus:tyr_", new String[]{"helmet", "chestplate", "leggings", "boots"}, new double[]{3, 8, 7, 4}, 3.0, null);
-        set(armor, "forbidden_arcanus:draco_arcanus_", new String[]{"helmet", "chestplate", "leggings", "boots"}, new double[]{3, 8, 6, 4}, 2.5, null);
+        set(armor, "forbidden_arcanus:tyr_", ARMOR_PIECES, new double[]{3, 8, 7, 4}, 3.0, null);
+        set(armor, "forbidden_arcanus:draco_arcanus_", ARMOR_PIECES, new double[]{3, 8, 6, 4}, 2.5, null);
         for (String element : new String[]{"fire", "aqua", "earth", "air"}) {
-            set(armor, "ars_elemental:" + element + "_", new String[]{"helmet", "chestplate", "leggings_heavy", "boots_heavy"},
+            set(armor, "ars_elemental:" + element + "_", new String[]{"helmet", "chestplate", "leggings_heavy",
+                    "boots_heavy"},
                     new double[]{3, 8, 6, 3}, 3.0, null);
         }
-        set(armor, "ars_technica:machinaguard_", new String[]{"helmet", "chestplate", "leggings", "boots"}, new double[]{3, 8, 6, 3}, 3.0, null);
+        set(armor, "ars_technica:machinaguard_", ARMOR_PIECES, new double[]{3, 8, 6, 3}, 3.0, null);
         // Create: Ironworks
-        set(armor, "create_ironworks:rose_quartz_armor_", new String[]{"helmet", "chestplate", "leggings", "boots"}, new double[]{3, 6, 5, 3}, 0, null);
-        set(armor, "create_ironworks:sturdy_armor_", new String[]{"helmet", "chestplate", "leggings", "boots"}, new double[]{3, 7, 5, 3}, 1, null);
-        set(armor, "create_ironworks:steel_armor_", new String[]{"helmet", "chestplate", "leggings", "boots"}, new double[]{3, 8, 6, 3}, 1.5, 0.1);
+        set(armor, "create_ironworks:rose_quartz_armor_", ARMOR_PIECES, new double[]{3, 6, 5, 3}, 0, null);
+        set(armor, "create_ironworks:sturdy_armor_", ARMOR_PIECES, new double[]{3, 7, 5, 3}, 1, null);
+        set(armor, "create_ironworks:steel_armor_", ARMOR_PIECES, new double[]{3, 8, 6, 3}, 1.5, 0.1);
         // Create Stuff & Netherite Additions
         armor.add("create_nj:netherite_exoskeleton_chestplate", arr(10, 4, 0.15));
         // Protection Pixel
-        set(armor, "protection_pixel:linkplate_", new String[]{"helmet", "chestplate", "leggings", "boots"}, new double[]{2, 6, 5, 2}, 2, null);
+        set(armor, "protection_pixel:linkplate_", ARMOR_PIECES, new double[]{2, 6, 5, 2}, 2, null);
         json.add("armor", armor);
 
         JsonObject durability = new JsonObject();
@@ -246,15 +256,19 @@ final class CombatConfig {
         return json;
     }
 
-    private static void set(JsonObject armor, String prefix, String[] names, double[] values, double toughness, Double knockback) {
+    private static void set(JsonObject armor, String prefix, String[] names, double[] values, double toughness,
+            Double knockback) {
         for (int i = 0; i < names.length; i++) {
-            armor.add(prefix + names[i], knockback == null ? arr(values[i], toughness) : arr(values[i], toughness, knockback));
+            armor.add(prefix + names[i], knockback == null ? arr(values[i], toughness) : arr(values[i], toughness,
+                    knockback));
         }
     }
 
     private static JsonArray arr(double... values) {
         JsonArray a = new JsonArray();
-        for (double v : values) a.add(v);
+        for (double v : values) {
+            a.add(v);
+        }
         return a;
     }
 }
