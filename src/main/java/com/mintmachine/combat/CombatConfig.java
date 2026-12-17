@@ -38,6 +38,12 @@ import net.neoforged.fml.loading.FMLPaths;
  * <li>Create Stuff &amp; Netherite Additions' netherite exoskeleton: 10 armor, 4 toughness, 0.15 knockback
  * resistance, unbreakable. Its netherite jetpack: unbreakable, armor unchanged.</li>
  * <li>Create Stuff 'N Additions: zinc axe 7 and rose quartz axe 8 damage.</li>
+ * <li>The Undergarden: Cloggrum Battleaxe 10 (was 11, above a Netherite axe); Froststeel armor toughness 3 per
+ * piece (was 4: 16 in all, above the endgame's).</li>
+ * <li>Create: Creator's Sword: 7, Netherite 8; the rare upgrades Challenger 8, Crimson Afterglow 9 and Tidecrest 8
+ * (they swing at 2.2, 1.9 and 2.5, so about 17-20 damage a second, the endgame's).</li>
+ * <li>Twilight Forest: Fiery armor 22/6 (was 24/6).</li>
+ * <li>Damage caps (max_damage): the Aether's Zanite Sword and Deep Aether's Skyjade Sword at 8.</li>
  * </ul>
  */
 final class CombatConfig {
@@ -52,31 +58,37 @@ final class CombatConfig {
      * @param damage attack damage as the tooltip shows it (the player's base 1 plus the item's bonus)
      * @param durability maximum durability, or {@link #UNBREAKABLE}
      * @param noDamage true removes the item's attack damage and attack speed altogether
+     * @param maxDamage the most attack damage the item may ever have, as the tooltip shows it, after every other
+     *     mod's bonuses (for items whose damage grows, such as a worn Zanite sword)
      */
     record ItemSettings(Double damage, Double armor, Double toughness, Double knockbackResistance,
-                        Integer durability, boolean noDamage) {
+                        Integer durability, boolean noDamage, Double maxDamage) {
         boolean changesAttributes() {
             return damage != null || armor != null || toughness != null || knockbackResistance != null || noDamage;
         }
 
         ItemSettings withDamage(double value) {
-            return new ItemSettings(value, armor, toughness, knockbackResistance, durability, noDamage);
+            return new ItemSettings(value, armor, toughness, knockbackResistance, durability, noDamage, maxDamage);
         }
 
         ItemSettings withArmor(double armorValue, double toughnessValue, Double knockback) {
-            return new ItemSettings(damage, armorValue, toughnessValue, knockback, durability, noDamage);
+            return new ItemSettings(damage, armorValue, toughnessValue, knockback, durability, noDamage, maxDamage);
         }
 
         ItemSettings withDurability(int value) {
-            return new ItemSettings(damage, armor, toughness, knockbackResistance, value, noDamage);
+            return new ItemSettings(damage, armor, toughness, knockbackResistance, value, noDamage, maxDamage);
         }
 
         ItemSettings withNoDamage() {
-            return new ItemSettings(damage, armor, toughness, knockbackResistance, durability, true);
+            return new ItemSettings(damage, armor, toughness, knockbackResistance, durability, true, maxDamage);
+        }
+
+        ItemSettings withMaxDamage(double value) {
+            return new ItemSettings(damage, armor, toughness, knockbackResistance, durability, noDamage, value);
         }
     }
 
-    private static final ItemSettings NONE = new ItemSettings(null, null, null, null, null, false);
+    private static final ItemSettings NONE = new ItemSettings(null, null, null, null, null, false, null);
 
     private final Map<String, ItemSettings> items;
 
@@ -128,6 +140,18 @@ final class CombatConfig {
                             (old, add) -> old.withDamage(add.damage()));
                 } else {
                     warn.accept("damage", e.getKey());
+                }
+            });
+        }
+        JsonObject maxDamage = object(json, "max_damage");
+        if (maxDamage != null) {
+            maxDamage.entrySet().forEach(e -> {
+                // A cap below the player's bare-handed 1 is a mistake
+                if (isNumber(e.getValue()) && e.getValue().getAsDouble() >= 1) {
+                    items.merge(e.getKey(), NONE.withMaxDamage(e.getValue().getAsDouble()),
+                            (old, add) -> old.withMaxDamage(add.maxDamage()));
+                } else {
+                    warn.accept("max_damage", e.getKey());
                 }
             });
         }
@@ -203,12 +227,21 @@ final class CombatConfig {
         json.addProperty("_about", "Create: Mint & Machine - Combat Rebalance. Restart the game after editing. damage: "
                 + "attack damage as the tooltip shows it (the player's base 1 plus the item's bonus). armor: [armor, "
                 + "toughness] or [armor, toughness, knockback resistance] per piece. durability: maximum durability, "
-                + "or \"unbreakable\". no_damage: items that lose attack damage and speed. Only each item's own "
-                + "default modifiers are replaced; bonuses added by other mods are kept.");
+                + "or \"unbreakable\". no_damage: items that lose attack damage and speed. max_damage: the most "
+                + "attack damage an item can reach, as the tooltip shows it, after other mods' bonuses (for gear that "
+                + "grows stronger as it wears). Only each item's own default modifiers are replaced; other mods' "
+                + "bonuses are kept, except where max_damage trims them.");
 
         JsonObject damage = new JsonObject();
         damage.addProperty("create_sa:zinc_axe", 7);
         damage.addProperty("create_sa:rose_quartz_axe", 8);
+        damage.addProperty("undergarden:cloggrum_battleaxe", 10);
+        // Create: Creator's Sword. The rare upgrades swing faster, so their damage per second sits at the endgame's
+        damage.addProperty("creatorsword:creator_sword", 7);
+        damage.addProperty("creatorsword:netherite_creator_sword", 8);
+        damage.addProperty("creatorsword:trial_creator_sword", 8);
+        damage.addProperty("creatorsword:cny_creator_sword", 9);
+        damage.addProperty("creatorsword:tidecrest_creator_sword", 8);
         String[] tiers = {"inferium", "prudentium", "tertium", "imperium", "supremium", "awakened_supremium"};
         double[][] tools = {
                 // sword, scythe, sickle, axe, pickaxe, shovel, hoe
@@ -258,6 +291,10 @@ final class CombatConfig {
         armor.add("create_nj:netherite_exoskeleton_chestplate", arr(10, 4, 0.15));
         // Protection Pixel
         set(armor, "protection_pixel:linkplate_", ARMOR_PIECES, new double[]{2, 6, 5, 2}, 2, null);
+        // The Undergarden: Froststeel keeps its armor, knockback resistance and slowness, with Netherite's toughness
+        set(armor, "undergarden:froststeel_", ARMOR_PIECES, new double[]{3, 7, 6, 2}, 3, null);
+        // Twilight Forest: Fiery armor 22, as Tyr
+        set(armor, "twilightforest:fiery_", ARMOR_PIECES, new double[]{3, 8, 7, 4}, 1.5, null);
         json.add("armor", armor);
 
         JsonObject durability = new JsonObject();
@@ -268,6 +305,12 @@ final class CombatConfig {
         JsonArray noDamage = new JsonArray();
         noDamage.add("herbalbrews:jug");
         json.add("no_damage", noDamage);
+
+        // Zanite swords grow stronger as they wear and Skyjade swords start doubled: never above a Netherite sword
+        JsonObject maxDamage = new JsonObject();
+        maxDamage.addProperty("aether:zanite_sword", 8);
+        maxDamage.addProperty("deep_aether:skyjade_sword", 8);
+        json.add("max_damage", maxDamage);
         return json;
     }
 

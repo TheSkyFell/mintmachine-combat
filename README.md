@@ -2,7 +2,9 @@
 
 A NeoForge 1.21.1 mod, made for the Create: Mint & Machine modpack. Mod ID: `mintmachine_combat`.
 
-Netherite-benchmarked damage, armor, toughness and durability for Mystical Agriculture, Forbidden & Arcanus, Ars Elemental, Ars Technica, Create: Ironworks, Protection Pixel and Create Stuff 'N Additions / Netherite Additions gear.
+Netherite-benchmarked damage, armor, toughness and durability for Mystical Agriculture, Forbidden & Arcanus, Ars Elemental, Ars Technica, Create: Ironworks, Protection Pixel, Create Stuff 'N Additions / Netherite Additions, The Undergarden, Create: Creator's Sword and Twilight Forest gear.
+
+Damage caps (`max_damage`) limit gear whose damage grows beyond its base, such as the Aether's Zanite Sword as it wears and Deep Aether's Skyjade Sword when new: bonuses from other code are trimmed first.
 
 **Settings:** `config/mintmachine_combat.json`
 

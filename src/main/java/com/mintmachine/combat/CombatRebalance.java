@@ -1,5 +1,6 @@
 package com.mintmachine.combat;
 
+import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
@@ -14,9 +15,12 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.ai.attributes.Attribute;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.component.ItemAttributeModifiers;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
@@ -31,7 +35,8 @@ import net.neoforged.neoforge.event.ModifyDefaultComponentsEvent;
  * Attack damage, armor, toughness and knockback resistance go through ItemAttributeModifierEvent: only the
  * item's own default modifiers (whatever ids its mod gave them) are replaced, so anything added on top by other
  * code is left alone, and tooltips and combat both see the new values. Durability goes through
- * ModifyDefaultComponentsEvent, which changes the item's default components once at startup.
+ * ModifyDefaultComponentsEvent, which changes the item's default components once at startup. Damage caps
+ * (max_damage) run last, after every other mod has added its bonuses, and trim those bonuses first.
  */
 @Mod(CombatRebalance.MOD_ID)
 public final class CombatRebalance {
@@ -47,6 +52,7 @@ public final class CombatRebalance {
         modBus.addListener(CombatRebalance::onCommonSetup);
         modBus.addListener(CombatRebalance::onModifyDefaultComponents);
         NeoForge.EVENT_BUS.addListener(CombatRebalance::onItemAttributeModifiers);
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, CombatRebalance::onCapDamage);
     }
 
     private static void onCommonSetup(FMLCommonSetupEvent event) {
@@ -136,6 +142,53 @@ public final class CombatRebalance {
             if (amount != null) {
                 event.replaceModifier(attribute, new AttributeModifier(modifier.id(), amount, modifier.operation()),
                         entry.slot());
+            }
+        }
+    }
+
+    /**
+     * Keeps an item's main-hand attack damage at or below its max_damage, whatever other mods added (a Zanite
+     * sword's wear bonus, for one). Runs after every other listener; bonuses from other code are trimmed before the
+     * item's own modifiers.
+     */
+    private static void onCapDamage(ItemAttributeModifierEvent event) {
+        CombatConfig.ItemSettings settings = settingsFor(event.getItemStack().getItem());
+        if (settings == null || settings.maxDamage() == null || settings.noDamage()) {
+            return;
+        }
+
+        List<ItemAttributeModifiers.Entry> defaults = event.getDefaultModifiers().modifiers();
+        List<ItemAttributeModifiers.Entry> damage = new ArrayList<>();
+        for (ItemAttributeModifiers.Entry entry : event.getModifiers()) {
+            if (entry.attribute().value() == Attributes.ATTACK_DAMAGE.value()
+                    && entry.modifier().operation() == AttributeModifier.Operation.ADD_VALUE
+                    && entry.slot().test(EquipmentSlot.MAINHAND)) {
+                damage.add(entry);
+            }
+        }
+        if (damage.isEmpty()) {
+            return;
+        }
+
+        double[] amounts = new double[damage.size()];
+        boolean[] isDefault = new boolean[damage.size()];
+        for (int i = 0; i < damage.size(); i++) {
+            amounts[i] = damage.get(i).modifier().amount();
+            isDefault[i] = isDefault(damage.get(i), defaults);
+        }
+        // The cap is configured as the tooltip shows it: the player's base 1 plus the item's bonus
+        double[] trimmed = DamageCap.trim(amounts, isDefault, settings.maxDamage() - 1);
+        for (int i = 0; i < trimmed.length; i++) {
+            if (trimmed[i] == amounts[i]) {
+                continue;
+            }
+            ItemAttributeModifiers.Entry entry = damage.get(i);
+            AttributeModifier modifier = entry.modifier();
+            if (trimmed[i] <= 0 && !isDefault[i]) {
+                event.removeModifier(entry.attribute(), modifier.id());
+            } else {
+                event.replaceModifier(entry.attribute(),
+                        new AttributeModifier(modifier.id(), trimmed[i], modifier.operation()), entry.slot());
             }
         }
     }

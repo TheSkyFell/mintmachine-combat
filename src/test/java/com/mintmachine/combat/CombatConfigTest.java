@@ -70,4 +70,16 @@ class CombatConfigTest {
         long withStats = items.values().stream().filter(s -> s.damage() != null || s.armor() != null).count();
         assertEquals(entries, withStats);
     }
+
+    @Test
+    void maxDamageNeedsANumberOfAtLeastOne() {
+        Map<String, CombatConfig.ItemSettings> items = parse("{'max_damage': {"
+                + "'m:good': 8, 'm:text': 'eight', 'm:low': 0.5, 'm:list': [8]}, 'damage': {'m:good': 6}}");
+        assertEquals(8.0, items.get("m:good").maxDamage());
+        assertEquals(6.0, items.get("m:good").damage());
+        assertFalse(items.containsKey("m:text"));
+        assertFalse(items.containsKey("m:low"));
+        assertFalse(items.containsKey("m:list"));
+        assertEquals(List.of("max_damage m:text", "max_damage m:low", "max_damage m:list"), warnings);
+    }
 }

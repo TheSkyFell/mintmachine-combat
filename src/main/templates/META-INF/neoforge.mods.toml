@@ -11,7 +11,7 @@ displayURL="https://github.com/TheSkyFell/mintmachine-combat"
 authors="${mod_authors}"
 credits="Made for the Create: Mint & Machine modpack"
 description='''
-Rebalances weapons and armor that outclass their place in the progression, with Netherite as the benchmark: Mystical Agriculture tools and armor, Forbidden & Arcanus, Ars Elemental, Ars Technica, Create: Ironworks, Protection Pixel, Create Stuff 'N Additions and Create Stuff & Netherite Additions gear. Only each item's own base damage, armor, toughness and knockback resistance are replaced, so bonuses from other mods still apply. Every number is in config/mintmachine_combat.json.
+Rebalances weapons and armor that outclass their place in the progression, with Netherite as the benchmark: Mystical Agriculture tools and armor, Forbidden & Arcanus, Ars Elemental, Ars Technica, Create: Ironworks, Protection Pixel, Create Stuff 'N Additions, Create Stuff & Netherite Additions, The Undergarden, Create: Creator's Sword and Twilight Forest gear. Only each item's own base damage, armor, toughness and knockback resistance are replaced, so bonuses from other mods still apply; damage caps limit gear whose damage grows, such as a worn Zanite Sword. Every number is in config/mintmachine_combat.json.
 '''
 
 [[dependencies.${mod_id}]]
