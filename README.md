@@ -6,6 +6,8 @@ Netherite-benchmarked damage, armor, toughness and durability for Mystical Agric
 
 Damage caps (`max_damage`) limit gear whose damage grows beyond its base, such as the Aether's Zanite Sword as it wears and Deep Aether's Skyjade Sword when new: bonuses from other code are trimmed first.
 
+Attack speed (`attack_speed`) is set as the tooltip shows it. The five Creator's Swords swing at 1.7.
+
 **Settings:** `config/mintmachine_combat.json`
 
 ## Reporting a problem

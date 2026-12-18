@@ -40,8 +40,8 @@ import net.neoforged.fml.loading.FMLPaths;
  * <li>Create Stuff 'N Additions: zinc axe 7 and rose quartz axe 8 damage.</li>
  * <li>The Undergarden: Cloggrum Battleaxe 10 (was 11, above a Netherite axe); Froststeel armor toughness 3 per
  * piece (was 4: 16 in all, above the endgame's).</li>
- * <li>Create: Creator's Sword: 7, Netherite 8; the rare upgrades Challenger 8, Crimson Afterglow 9 and Tidecrest 8
- * (they swing at 2.2, 1.9 and 2.5, so about 17-20 damage a second, the endgame's).</li>
+ * <li>Create: Creator's Sword: 7, Netherite 8, and the rare upgrades Challenger, Crimson Afterglow and Tidecrest 9.
+ * All five swing at 1.7 (the upgrades swung at 2.2, 1.9 and 2.5).</li>
  * <li>Twilight Forest: Fiery armor 22/6 (was 24/6).</li>
  * <li>Damage caps (max_damage): the Aether's Zanite Sword and Deep Aether's Skyjade Sword at 8.</li>
  * </ul>
@@ -60,35 +60,47 @@ final class CombatConfig {
      * @param noDamage true removes the item's attack damage and attack speed altogether
      * @param maxDamage the most attack damage the item may ever have, as the tooltip shows it, after every other
      *     mod's bonuses (for items whose damage grows, such as a worn Zanite sword)
+     * @param attackSpeed attack speed as the tooltip shows it (the player's base 4 plus the item's modifier)
      */
     record ItemSettings(Double damage, Double armor, Double toughness, Double knockbackResistance,
-                        Integer durability, boolean noDamage, Double maxDamage) {
+                        Integer durability, boolean noDamage, Double maxDamage, Double attackSpeed) {
         boolean changesAttributes() {
-            return damage != null || armor != null || toughness != null || knockbackResistance != null || noDamage;
+            return damage != null || armor != null || toughness != null || knockbackResistance != null || noDamage
+                    || attackSpeed != null;
         }
 
         ItemSettings withDamage(double value) {
-            return new ItemSettings(value, armor, toughness, knockbackResistance, durability, noDamage, maxDamage);
+            return new ItemSettings(value, armor, toughness, knockbackResistance, durability, noDamage, maxDamage,
+                    attackSpeed);
         }
 
         ItemSettings withArmor(double armorValue, double toughnessValue, Double knockback) {
-            return new ItemSettings(damage, armorValue, toughnessValue, knockback, durability, noDamage, maxDamage);
+            return new ItemSettings(damage, armorValue, toughnessValue, knockback, durability, noDamage, maxDamage,
+                    attackSpeed);
         }
 
         ItemSettings withDurability(int value) {
-            return new ItemSettings(damage, armor, toughness, knockbackResistance, value, noDamage, maxDamage);
+            return new ItemSettings(damage, armor, toughness, knockbackResistance, value, noDamage, maxDamage,
+                    attackSpeed);
         }
 
         ItemSettings withNoDamage() {
-            return new ItemSettings(damage, armor, toughness, knockbackResistance, durability, true, maxDamage);
+            return new ItemSettings(damage, armor, toughness, knockbackResistance, durability, true, maxDamage,
+                    attackSpeed);
         }
 
         ItemSettings withMaxDamage(double value) {
-            return new ItemSettings(damage, armor, toughness, knockbackResistance, durability, noDamage, value);
+            return new ItemSettings(damage, armor, toughness, knockbackResistance, durability, noDamage, value,
+                    attackSpeed);
+        }
+
+        ItemSettings withAttackSpeed(double value) {
+            return new ItemSettings(damage, armor, toughness, knockbackResistance, durability, noDamage, maxDamage,
+                    value);
         }
     }
 
-    private static final ItemSettings NONE = new ItemSettings(null, null, null, null, null, false, null);
+    private static final ItemSettings NONE = new ItemSettings(null, null, null, null, null, false, null, null);
 
     private final Map<String, ItemSettings> items;
 
@@ -152,6 +164,18 @@ final class CombatConfig {
                             (old, add) -> old.withMaxDamage(add.maxDamage()));
                 } else {
                     warn.accept("max_damage", e.getKey());
+                }
+            });
+        }
+        JsonObject attackSpeed = object(json, "attack_speed");
+        if (attackSpeed != null) {
+            attackSpeed.entrySet().forEach(e -> {
+                // The tooltip's number; 0 or less would stop the item from ever recharging its swing
+                if (isNumber(e.getValue()) && e.getValue().getAsDouble() > 0) {
+                    items.merge(e.getKey(), NONE.withAttackSpeed(e.getValue().getAsDouble()),
+                            (old, add) -> old.withAttackSpeed(add.attackSpeed()));
+                } else {
+                    warn.accept("attack_speed", e.getKey());
                 }
             });
         }
@@ -229,19 +253,27 @@ final class CombatConfig {
                 + "toughness] or [armor, toughness, knockback resistance] per piece. durability: maximum durability, "
                 + "or \"unbreakable\". no_damage: items that lose attack damage and speed. max_damage: the most "
                 + "attack damage an item can reach, as the tooltip shows it, after other mods' bonuses (for gear that "
-                + "grows stronger as it wears). Only each item's own default modifiers are replaced; other mods' "
+                + "grows stronger as it wears). attack_speed: attack speed as the tooltip shows it (the player's base "
+                + "4 plus the item's modifier). Only each item's own default modifiers are replaced; other mods' "
                 + "bonuses are kept, except where max_damage trims them.");
 
         JsonObject damage = new JsonObject();
+        JsonObject attackSpeed = new JsonObject();
         damage.addProperty("create_sa:zinc_axe", 7);
         damage.addProperty("create_sa:rose_quartz_axe", 8);
         damage.addProperty("undergarden:cloggrum_battleaxe", 10);
-        // Create: Creator's Sword. The rare upgrades swing faster, so their damage per second sits at the endgame's
-        damage.addProperty("creatorsword:creator_sword", 7);
-        damage.addProperty("creatorsword:netherite_creator_sword", 8);
-        damage.addProperty("creatorsword:trial_creator_sword", 8);
-        damage.addProperty("creatorsword:cny_creator_sword", 9);
-        damage.addProperty("creatorsword:tidecrest_creator_sword", 8);
+        // Create: Creator's Sword. The base two, then the rare upgrades; all swing at the same pace
+        String[][] creatorSwords = {
+                {"creatorsword:creator_sword", "7"},
+                {"creatorsword:netherite_creator_sword", "8"},
+                {"creatorsword:trial_creator_sword", "9"},
+                {"creatorsword:cny_creator_sword", "9"},
+                {"creatorsword:tidecrest_creator_sword", "9"},
+        };
+        for (String[] sword : creatorSwords) {
+            damage.addProperty(sword[0], Double.parseDouble(sword[1]));
+            attackSpeed.addProperty(sword[0], 1.7);
+        }
         String[] tiers = {"inferium", "prudentium", "tertium", "imperium", "supremium", "awakened_supremium"};
         double[][] tools = {
                 // sword, scythe, sickle, axe, pickaxe, shovel, hoe
@@ -259,6 +291,7 @@ final class CombatConfig {
             }
         }
         json.add("damage", damage);
+        json.add("attack_speed", attackSpeed);
 
         JsonObject armor = new JsonObject();
         double[][] maArmor = {

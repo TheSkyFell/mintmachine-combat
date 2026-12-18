@@ -72,6 +72,33 @@ class CombatConfigTest {
     }
 
     @Test
+    void attackSpeedNeedsAPositiveNumberAndMergesWithDamage() {
+        Map<String, CombatConfig.ItemSettings> items = parse("{'attack_speed': {"
+                + "'s:good': 1.7, 's:zero': 0, 's:text': 'fast'}, 'damage': {'s:good': 9}}");
+        CombatConfig.ItemSettings good = items.get("s:good");
+        assertEquals(1.7, good.attackSpeed());
+        assertEquals(9.0, good.damage());
+        assertTrue(good.changesAttributes());
+        assertFalse(items.containsKey("s:zero"));
+        assertFalse(items.containsKey("s:text"));
+        assertEquals(List.of("attack_speed s:zero", "attack_speed s:text"), warnings);
+    }
+
+    @Test
+    void creatorSwordDefaults() {
+        Map<String, CombatConfig.ItemSettings> items =
+                CombatConfig.parse(CombatConfig.defaults(), (section, id) -> warnings.add(id));
+        String[] ids = {"creator_sword", "netherite_creator_sword", "trial_creator_sword", "cny_creator_sword",
+                "tidecrest_creator_sword"};
+        double[] damage = {7, 8, 9, 9, 9};
+        for (int i = 0; i < ids.length; i++) {
+            CombatConfig.ItemSettings s = items.get("creatorsword:" + ids[i]);
+            assertEquals(damage[i], s.damage(), ids[i]);
+            assertEquals(1.7, s.attackSpeed(), ids[i]);
+        }
+    }
+
+    @Test
     void maxDamageNeedsANumberOfAtLeastOne() {
         Map<String, CombatConfig.ItemSettings> items = parse("{'max_damage': {"
                 + "'m:good': 8, 'm:text': 'eight', 'm:low': 0.5, 'm:list': [8]}, 'damage': {'m:good': 6}}");

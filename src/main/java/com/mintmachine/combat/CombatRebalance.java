@@ -130,8 +130,12 @@ public final class CombatRebalance {
             } else if (name.contains("attack_speed")) {
                 if (settings.noDamage()) {
                     event.removeModifier(attribute, modifier.id());
+                    continue;
                 }
-                continue;
+                // Configured as the tooltip shows it: the player's base 4 plus the item's modifier
+                if (settings.attackSpeed() != null) {
+                    amount = settings.attackSpeed() - 4;
+                }
             } else if (settings.armor() != null && name.endsWith("generic.armor")) {
                 amount = settings.armor();
             } else if (settings.toughness() != null && name.contains("armor_toughness")) {
